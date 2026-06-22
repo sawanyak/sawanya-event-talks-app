@@ -16,6 +16,9 @@ const categoryTabs = document.querySelectorAll('.category-tab');
 
 const btnRefresh = document.getElementById('btn-refresh');
 const btnExport = document.getElementById('btn-export');
+const btnThemeToggle = document.getElementById('btn-theme-toggle');
+const themeIconSun = document.querySelector('.icon-sun');
+const themeIconMoon = document.querySelector('.icon-moon');
 const cacheStatus = document.getElementById('cache-status');
 
 // Viewer UI Elements
@@ -48,6 +51,7 @@ if (progressCircle) {
 
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
     fetchReleases();
     setupEventListeners();
 });
@@ -58,6 +62,13 @@ function setupEventListeners() {
     btnRefresh.addEventListener('click', () => {
         fetchReleases(true);
     });
+
+    // Theme Toggle Event
+    if (btnThemeToggle) {
+        btnThemeToggle.addEventListener('click', () => {
+            toggleTheme();
+        });
+    }
 
     // Export to CSV Event
     if (btnExport) {
@@ -439,4 +450,32 @@ function exportToCSV() {
     document.body.removeChild(link);
     
     showToast(`Exported ${filteredReleases.length} updates to CSV.`);
+}
+
+// Initialize theme from localStorage
+function initTheme() {
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    setTheme(savedTheme);
+}
+
+// Toggle light/dark theme
+function toggleTheme() {
+    const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    showToast(`Switched to ${newTheme} mode`);
+}
+
+// Apply theme attributes and update icon toggle states
+function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+
+    if (theme === 'light') {
+        if (themeIconSun) themeIconSun.style.display = 'none';
+        if (themeIconMoon) themeIconMoon.style.display = 'inline-block';
+    } else {
+        if (themeIconSun) themeIconSun.style.display = 'inline-block';
+        if (themeIconMoon) themeIconMoon.style.display = 'none';
+    }
 }
