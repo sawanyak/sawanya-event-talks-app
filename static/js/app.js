@@ -15,6 +15,7 @@ const searchClear = document.getElementById('search-clear');
 const categoryTabs = document.querySelectorAll('.category-tab');
 
 const btnRefresh = document.getElementById('btn-refresh');
+const btnExport = document.getElementById('btn-export');
 const cacheStatus = document.getElementById('cache-status');
 
 // Viewer UI Elements
@@ -57,6 +58,13 @@ function setupEventListeners() {
     btnRefresh.addEventListener('click', () => {
         fetchReleases(true);
     });
+
+    // Export to CSV Event
+    if (btnExport) {
+        btnExport.addEventListener('click', () => {
+            exportToCSV();
+        });
+    }
 
     // Search Box Events
     searchInput.addEventListener('input', () => {
@@ -214,11 +222,19 @@ function renderUpdatesList() {
                     <span class="badge ${typeClass}">${item.type}</span>
                     <span class="card-date">${item.date}</span>
                 </div>
-                <button class="card-action-tweet" title="Compose tweet for this update" data-id="${item.id}">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-                    </svg>
-                </button>
+                <div class="card-actions">
+                    <button class="card-action-copy" title="Copy text to clipboard" data-id="${item.id}">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                    </button>
+                    <button class="card-action-tweet" title="Compose tweet for this update" data-id="${item.id}">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                    </button>
+                </div>
             </div>
             <div class="card-body">
                 ${item.text}
@@ -227,6 +243,18 @@ function renderUpdatesList() {
 
         // Card select click listener
         card.addEventListener('click', (e) => {
+            // If clicked on copy button, copy text and stop propagation
+            if (e.target.closest('.card-action-copy')) {
+                e.stopPropagation();
+                navigator.clipboard.writeText(item.text)
+                    .then(() => {
+                        showToast('Copied to clipboard!');
+                    })
+                    .catch(err => {
+                        showToast('Failed to copy text.');
+                    });
+                return;
+            }
             // If clicked on quick-tweet button, handle that first
             if (e.target.closest('.card-action-tweet')) {
                 e.stopPropagation();
@@ -366,4 +394,49 @@ function setEmptyState() {
     skeletonLoader.style.display = 'none';
     updatesList.style.display = 'none';
     emptyState.style.display = 'flex';
+}
+
+// Export filtered releases to CSV file
+function exportToCSV() {
+    if (filteredReleases.length === 0) {
+        showToast('No data to export.');
+        return;
+    }
+
+    const headers = ['Date', 'Type', 'Description', 'Link'];
+    const rows = filteredReleases.map(item => [
+        item.date,
+        item.type,
+        item.text,
+        item.link || 'https://cloud.google.com/bigquery/docs/release-notes'
+    ]);
+
+    // Construct CSV content
+    const csvContent = [
+        headers.join(','),
+        ...rows.map(row => 
+            row.map(val => {
+                // Escape double quotes by doubling them, and wrap in double quotes
+                const escaped = String(val).replace(/"/g, '""');
+                return `"${escaped}"`;
+            }).join(',')
+        )
+    ].join('\n');
+
+    // Create file download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    
+    // Set filename using current date
+    const dateStr = new Date().toISOString().split('T')[0];
+    link.setAttribute('href', url);
+    link.setAttribute('download', `bigquery_release_notes_${dateStr}.csv`);
+    link.style.visibility = 'hidden';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showToast(`Exported ${filteredReleases.length} updates to CSV.`);
 }
